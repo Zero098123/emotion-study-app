@@ -3,7 +3,8 @@ from datetime import datetime
 import requests
 import streamlit as st
 
-WEBHOOK_URL = "PASTE_YOUR_WEB_APP_URL_HERE"
+WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxIU0JrDwOYYl8f-Fa8ucWgD7dFuOduRR2sdM6RAxDpM3pdgJkllO83ba2v3eLBpPfXgw/exec
+"
 
 # Replace with your 15-18 Unlisted YouTube URLs (or public YouTube clip URLs)
 VIDEOS = [
