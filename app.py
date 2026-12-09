@@ -7,7 +7,7 @@ WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxIU0JrDwOYYl8f-Fa8ucWgD7
 
 # Replace with your 15-18 Unlisted YouTube URLs (or public YouTube clip URLs)
 VIDEOS = [
-    {"id": "clip_01", "url": "https://www.youtube.com/watch?v=pMQimIU33UQ"},
+    {"id": "clip_01", "url": "https://www.youtube.com/watch?v=iXHIb3UF0UE"},
 ]
 
 BFI44_ITEMS = [
