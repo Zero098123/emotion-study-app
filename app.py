@@ -1,12 +1,16 @@
-import os
 import uuid
-import pandas as pd
+from datetime import datetime
+import requests
 import streamlit as st
 
-EXCEL_PATH = "dataset.xlsx"
-VIDEO_DIR = "videos"  # Put your 30-60s .mp4 clips here
+WEBHOOK_URL = "PASTE_YOUR_WEB_APP_URL_HERE"
 
-# Standard BFI-44 Items (1-indexed) and Reverse-Scored Keys
+# Replace with your 15-18 Unlisted YouTube URLs (or public YouTube clip URLs)
+VIDEOS = [
+    {"id": "clip_01", "url": "https://www.youtube.com/watch?v=YOUR_CLIP_ID_1"},
+    {"id": "clip_02", "url": "https://www.youtube.com/watch?v=YOUR_CLIP_ID_2"},
+]
+
 BFI44_ITEMS = [
     (1, "Is talkative", "E", False),
     (2, "Tends to find fault with others", "A", True),
@@ -54,90 +58,75 @@ BFI44_ITEMS = [
     (44, "Is sophisticated in art, music, or literature", "O", False),
 ]
 
-# Choose either Ekman's 6 or eMotions 6
 EMOTIONS = ["Happiness", "Sadness", "Anger", "Fear", "Disgust", "Surprise"]
 
 def compute_ocean(responses: dict) -> dict:
     scores = {"O": [], "C": [], "E": [], "A": [], "N": []}
     for idx, _, trait, is_rev in BFI44_ITEMS:
-        val = responses[idx]
-        if is_rev:
-            val = 6 - val  # Reverse-score formula: x -> 6 - x
+        val = 6 - responses[idx] if is_rev else responses[idx]
         scores[trait].append(val)
     return {t: round(sum(vals) / len(vals), 4) for t, vals in scores.items()}
 
-st.set_page_config(page_title="Personality & Video Emotion Study", layout="centered")
+st.set_page_config(page_title="Video Emotion Study", layout="centered")
 
 if "step" not in st.session_state:
     st.session_state.step = "profile"
     st.session_state.person_id = str(uuid.uuid4())[:8]
     st.session_state.video_idx = 0
 
-# --- STEP 1: Demographics & BFI-44 ---
 if st.session_state.step == "profile":
-    st.title("Part 1: Participant Profile & BFI-44")
-    st.caption("Please rate how much you agree with each statement (1 = Disagree strongly, 5 = Agree strongly).")
-    
+    st.title("Part 1: Profile & Personality Questionnaire")
     with st.form("bfi_form"):
-        col1, col2, col3 = st.columns(3)
-        age = col1.number_input("Age", min_value=12, max_value=99, value=18)
-        gender = col2.selectbox("Gender", ["Female", "Male", "Other / Prefer not to say"])
-        culture = col3.text_input("Language / Culture", value="Uzbek")
+        c1, c2, c3 = st.columns(3)
+        age = c1.number_input("Age", 12, 99, 18)
+        gender = c2.selectbox("Gender", ["Female", "Male", "Other / Prefer not to say"])
+        culture = c3.text_input("Language / Culture", value="Uzbek")
         
         st.divider()
-        st.subheader("I see Myself as Someone Who...")
-        responses = {}
-        for idx, text, _, _ in BFI44_ITEMS:
-            responses[idx] = st.slider(f"{idx}. {text}", 1, 5, 3, key=f"q_{idx}")
-            
-        submitted = st.form_submit_button("Start Video Session")
-        if submitted:
+        st.write("**Rate how much you agree (1 = Disagree strongly, 5 = Agree strongly):**")
+        responses = {
+            idx: st.slider(f"{idx}. {text}", 1, 5, 3, key=f"q_{idx}")
+            for idx, text, _, _ in BFI44_ITEMS
+        }
+        if st.form_submit_button("Continue to Videos"):
             st.session_state.demographics = {"age": age, "gender": gender, "culture": culture}
             st.session_state.ocean = compute_ocean(responses)
-            videos = sorted([f for f in os.listdir(VIDEO_DIR) if f.endswith((".mp4", ".mov", ".avi"))])
-            st.session_state.videos = videos[:15]  # Cap at 15 clips per session
             st.session_state.step = "videos"
             st.rerun()
 
-# --- STEP 2: Video Watching & 6-Emotion Rating ---
 elif st.session_state.step == "videos":
-    videos = st.session_state.videos
-    v_idx = st.session_state.video_idx
-    
-    if v_idx >= len(videos):
-        st.success("All videos completed! Thank you for participating.")
+    idx = st.session_state.video_idx
+    if idx >= len(VIDEOS):
+        st.success("Thank you! Your responses have been recorded.")
         st.stop()
-        
-    current_video = videos[v_idx]
-    st.title(f"Video {v_idx + 1} of {len(videos)}")
-    st.video(os.path.join(VIDEO_DIR, current_video))
-    
-    st.markdown("### Rate the emotions you felt while watching (1 = Not felt, 5 = Felt strongly)")
-    with st.form(f"rating_form_{v_idx}"):
-        ratings = {}
+
+    clip = VIDEOS[idx]
+    st.title(f"Video {idx + 1} of {len(VIDEOS)}")
+    st.video(clip["url"])
+
+    with st.form(f"rate_{idx}"):
+        st.write("**Rate each emotion you felt (1 = Not felt, 5 = Felt strongly):**")
         cols = st.columns(2)
-        for i, emo in enumerate(EMOTIONS):
-            ratings[f"r_{i+1}_{emo.lower()}"] = cols[i % 2].slider(emo, 1, 5, 1, key=f"emo_{v_idx}_{i}")
-            
-        if st.form_submit_button("Submit & Next Video"):
-            row = {
-                "person_id": st.session_state.person_id,
-                "video_id": current_video,
-                **st.session_state.demographics,
-                **st.session_state.ocean,
-                **ratings,
-            }
-            # Rescale 1-5 to 0-1 labels: y = (r - 1) / 4
-            for i, emo in enumerate(EMOTIONS):
-                row[f"y_{i+1}"] = (ratings[f"r_{i+1}_{emo.lower()}"] - 1) / 4.0
-                
-            df_new = pd.DataFrame([row])
-            if os.path.exists(EXCEL_PATH):
-                df_existing = pd.read_excel(EXCEL_PATH)
-                df_out = pd.concat([df_existing, df_new], ignore_index=True)
+        ratings = [
+            cols[i % 2].slider(emo, 1, 5, 1, key=f"e_{idx}_{i}")
+            for i, emo in enumerate(EMOTIONS)
+        ]
+        if st.form_submit_button("Submit & Next"):
+            y_scaled = [round((r - 1) / 4.0, 4) for r in ratings]
+            d = st.session_state.demographics
+            o = st.session_state.ocean
+            row = [
+                datetime.utcnow().isoformat(),
+                st.session_state.person_id,
+                clip["id"],
+                d["age"], d["gender"], d["culture"],
+                o["O"], o["C"], o["E"], o["A"], o["N"],
+                *ratings,
+                *y_scaled
+            ]
+            res = requests.post(WEBHOOK_URL, json=row, timeout=10)
+            if res.status_code == 200:
+                st.session_state.video_idx += 1
+                st.rerun()
             else:
-                df_out = df_new
-            df_out.to_excel(EXCEL_PATH, index=False)
-            
-            st.session_state.video_idx += 1
-            st.rerun()
+                st.error("Failed to save response. Please try clicking Submit again.")
