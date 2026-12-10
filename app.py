@@ -9,6 +9,9 @@ WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxIU0JrDwOYYl8f-Fa8ucWgD7
 VIDEOS = [
     {"id": "clip_01", "url": "https://www.youtube.com/watch?v=hdueIQ2ovlg"},
     {"id": "clip_02", "url": "https://www.youtube.com/watch?v=dB7K7E9n96c"},
+    {"id": "clip_03", "url": "https://www.youtube.com/watch?v=pn-_9LQjptw"},
+    {"id": "clip_04", "url": "https://www.youtube.com/watch?v=EmrDlGk-8Ao"},
+    {"id": "clip_05", "url": "https://www.youtube.com/watch?v=V-MLRFT515Y"},
 ]
 
 BFI44_ITEMS = [
